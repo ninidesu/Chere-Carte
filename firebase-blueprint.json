@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "Invitation": {
+      "title": "Invitation",
+      "description": "A customizable event invitation website created by a host for weddings, birthdays, debuts, or corporate events.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["wedding", "birthday", "debut", "corporate"]
+        },
+        "templateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "hostDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "eventTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rsvpDeadline": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "venueName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "venueAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "dressCode": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "welcomeMessage": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "themePalette": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "typographyPair": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "showCountdown": {
+          "type": "boolean"
+        },
+        "showDressCode": {
+          "type": "boolean"
+        },
+        "showSchedule": {
+          "type": "boolean"
+        },
+        "showRegistryOrNotes": {
+          "type": "boolean"
+        },
+        "registryTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "registryNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "customFieldsLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "scheduleItems": {
+          "type": "array",
+          "description": "Up to 8 chronological schedule entries for the event.",
+          "maxLength": 8
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "category",
+        "templateId",
+        "status",
+        "title",
+        "subtitle",
+        "hostDisplayName",
+        "eventDate",
+        "eventTime",
+        "rsvpDeadline",
+        "venueName",
+        "venueAddress",
+        "dressCode",
+        "welcomeMessage",
+        "coverImage",
+        "themePalette",
+        "typographyPair",
+        "accentColor",
+        "showCountdown",
+        "showDressCode",
+        "showSchedule",
+        "showRegistryOrNotes",
+        "registryTitle",
+        "registryNote",
+        "customFieldsLabel",
+        "scheduleItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Rsvp": {
+      "title": "Rsvp",
+      "description": "A guest RSVP record associated with a specific invitation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invitationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "guestEmail": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "attendance": {
+          "type": "string",
+          "enum": ["attending", "declined", "pending"]
+        },
+        "partySize": {
+          "type": "integer"
+        },
+        "dietaryNotes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "customResponse": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "tableAssignment": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "checkedIn": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["guest_form", "host_manual"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "invitationId",
+        "guestName",
+        "guestEmail",
+        "attendance",
+        "partySize",
+        "dietaryNotes",
+        "customResponse",
+        "message",
+        "tableAssignment",
+        "checkedIn",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/invitations/{invitationId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Host-owned event invitation websites. Published invitations can be read individually by guests via direct link; listing is strictly scoped to ownerId."
+    },
+    "/invitations/{invitationId}/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/Rsvp" },
+      "description": "Guest RSVP submissions and host-managed guest list entries. Contains PII so reads, lists, updates, and deletes are strictly limited to the invitation owner."
+    }
+  }
+}

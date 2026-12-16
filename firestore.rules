@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // 3. Domain Relationship Helpers (Master Gate)
+    function invitationRef(invitationId) {
+      return /databases/$(database)/documents/invitations/$(invitationId);
+    }
+
+    function isInvitationOwner(invitationId) {
+      return isEmailVerified()
+        && exists(invitationRef(invitationId))
+        && get(invitationRef(invitationId)).data.ownerId == request.auth.uid;
+    }
+
+    function isInvitationPublished(invitationId) {
+      return exists(invitationRef(invitationId))
+        && get(invitationRef(invitationId)).data.status == 'published';
+    }
+
+    // 4. Validation Blueprints
+    function isValidInvitationFields(data, invitationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'category', 'templateId', 'status', 'title',
+          'subtitle', 'hostDisplayName', 'eventDate', 'eventTime', 'rsvpDeadline',
+          'venueName', 'venueAddress', 'dressCode', 'welcomeMessage', 'coverImage',
+          'themePalette', 'typographyPair', 'accentColor', 'showCountdown',
+          'showDressCode', 'showSchedule', 'showRegistryOrNotes', 'registryTitle',
+          'registryNote', 'customFieldsLabel', 'scheduleItems', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'category', 'templateId', 'status', 'title',
+          'subtitle', 'hostDisplayName', 'eventDate', 'eventTime', 'rsvpDeadline',
+          'venueName', 'venueAddress', 'dressCode', 'welcomeMessage', 'coverImage',
+          'themePalette', 'typographyPair', 'accentColor', 'showCountdown',
+          'showDressCode', 'showSchedule', 'showRegistryOrNotes', 'registryTitle',
+          'registryNote', 'customFieldsLabel', 'scheduleItems', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == invitationId
+        && isValidId(data.ownerId)
+        && data.category in ['wedding', 'birthday', 'debut', 'corporate']
+        && data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 64
+        && data.status in ['draft', 'published', 'archived']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 160
+        && data.hostDisplayName is string && data.hostDisplayName.size() >= 1 && data.hostDisplayName.size() <= 100
+        && data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 40
+        && data.eventTime is string && data.eventTime.size() <= 40
+        && data.rsvpDeadline is string && data.rsvpDeadline.size() <= 40
+        && data.venueName is string && data.venueName.size() >= 1 && data.venueName.size() <= 120
+        && data.venueAddress is string && data.venueAddress.size() <= 240
+        && data.dressCode is string && data.dressCode.size() <= 100
+        && data.welcomeMessage is string && data.welcomeMessage.size() <= 1200
+        && data.coverImage is string && data.coverImage.size() <= 300
+        && data.themePalette is string && data.themePalette.size() >= 1 && data.themePalette.size() <= 40
+        && data.typographyPair is string && data.typographyPair.size() >= 1 && data.typographyPair.size() <= 40
+        && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
+        && data.showCountdown is bool
+        && data.showDressCode is bool
+        && data.showSchedule is bool
+        && data.showRegistryOrNotes is bool
+        && data.registryTitle is string && data.registryTitle.size() <= 100
+        && data.registryNote is string && data.registryNote.size() <= 400
+        && data.customFieldsLabel is string && data.customFieldsLabel.size() <= 80
+        && data.scheduleItems is list && data.scheduleItems.size() <= 8
+        && (data.scheduleItems.size() == 0 || (
+          data.scheduleItems[0] is map
+          && data.scheduleItems[0].keys().hasOnly(['time', 'title', 'location'])
+          && data.scheduleItems[0].time is string && data.scheduleItems[0].time.size() <= 24
+          && data.scheduleItems[0].title is string && data.scheduleItems[0].title.size() <= 80
+          && data.scheduleItems[0].location is string && data.scheduleItems[0].location.size() <= 100
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitationCreate(data, invitationId) {
+      return isValidInvitationFields(data, invitationId)
+        && data.ownerId == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidInvitationUpdate(data, oldData, invitationId) {
+      return isValidInvitationFields(data, invitationId)
+        && data.id == oldData.id
+        && data.ownerId == oldData.ownerId
+        && data.createdAt == oldData.createdAt
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRsvpFields(data, invitationId, rsvpId) {
+      return data.keys().hasAll([
+          'id', 'invitationId', 'guestName', 'guestEmail', 'attendance',
+          'partySize', 'dietaryNotes', 'customResponse', 'message',
+          'tableAssignment', 'checkedIn', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'invitationId', 'guestName', 'guestEmail', 'attendance',
+          'partySize', 'dietaryNotes', 'customResponse', 'message',
+          'tableAssignment', 'checkedIn', 'source', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == rsvpId
+        && isValidId(data.invitationId) && data.invitationId == invitationId
+        && data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100
+        && data.guestEmail is string && data.guestEmail.size() <= 140
+        && data.attendance in ['attending', 'declined', 'pending']
+        && data.partySize is int && data.partySize >= 1 && data.partySize <= 10
+        && data.dietaryNotes is string && data.dietaryNotes.size() <= 240
+        && data.customResponse is string && data.customResponse.size() <= 160
+        && data.message is string && data.message.size() <= 400
+        && data.tableAssignment is string && data.tableAssignment.size() <= 40
+        && data.checkedIn is bool
+        && data.source in ['guest_form', 'host_manual']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRsvpCreate(data, invitationId, rsvpId) {
+      return isValidRsvpFields(data, invitationId, rsvpId)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRsvpUpdate(data, oldData, invitationId, rsvpId) {
+      return isValidRsvpFields(data, invitationId, rsvpId)
+        && data.id == oldData.id
+        && data.invitationId == oldData.invitationId
+        && data.source == oldData.source
+        && data.createdAt == oldData.createdAt
+        && data.updatedAt == request.time;
+    }
+
+    // 5. Invitations Collection
+    match /invitations/{invitationId} {
+      allow get: if isValidId(invitationId) && (
+        (isEmailVerified() && existing().ownerId == request.auth.uid) ||
+        existing().status == 'published'
+      );
+
+      allow list: if isEmailVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isEmailVerified()
+        && isValidId(invitationId)
+        && isValidInvitationCreate(incoming(), invitationId);
+
+      allow update: if isEmailVerified()
+        && isValidId(invitationId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'archived'
+        && isValidInvitationUpdate(incoming(), existing(), invitationId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'templateId', 'status', 'title', 'subtitle', 'hostDisplayName',
+          'eventDate', 'eventTime', 'rsvpDeadline', 'venueName', 'venueAddress',
+          'dressCode', 'welcomeMessage', 'coverImage', 'themePalette', 'typographyPair',
+          'accentColor', 'showCountdown', 'showDressCode', 'showSchedule',
+          'showRegistryOrNotes', 'registryTitle', 'registryNote', 'customFieldsLabel',
+          'scheduleItems', 'updatedAt'
+        ]);
+
+      allow delete: if isEmailVerified()
+        && isValidId(invitationId)
+        && existing().ownerId == request.auth.uid;
+
+      // 6. Guest RSVPs Subcollection (PII-isolated to Invitation Owner)
+      match /rsvps/{rsvpId} {
+        allow get: if isValidId(invitationId)
+          && isValidId(rsvpId)
+          && isInvitationOwner(invitationId);
+
+        allow list: if isValidId(invitationId)
+          && isInvitationOwner(invitationId);
+
+        allow create: if isValidId(invitationId)
+          && isValidId(rsvpId)
+          && isValidRsvpCreate(incoming(), invitationId, rsvpId)
+          && (
+            (
+              incoming().source == 'guest_form'
+              && incoming().tableAssignment == ''
+              && incoming().checkedIn == false
+              && isInvitationPublished(invitationId)
+            ) || (
+              incoming().source == 'host_manual'
+              && isInvitationOwner(invitationId)
+            )
+          );
+
+        allow update: if isValidId(invitationId)
+          && isValidId(rsvpId)
+          && isInvitationOwner(invitationId)
+          && isValidRsvpUpdate(incoming(), existing(), invitationId, rsvpId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestName', 'guestEmail', 'attendance', 'partySize',
+            'dietaryNotes', 'customResponse', 'message',
+            'tableAssignment', 'checkedIn', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(invitationId)
+          && isValidId(rsvpId)
+          && isInvitationOwner(invitationId);
+      }
+    }
+  }
+}
