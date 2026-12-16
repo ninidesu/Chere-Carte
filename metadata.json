@@ -1,6 +1,6 @@
 {
-  "name": "Atelier Carta",
-  "description": "Editorial website invitation studio for weddings, birthdays, debuts, and corporate events with customizable templates and live RSVP tracking.",
+  "name": "Chère Carte",
+  "description": "Browse digital invitations, try a family RSVP and download a matching sample card.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
