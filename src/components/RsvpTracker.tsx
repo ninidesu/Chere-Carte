@@ -13,9 +13,7 @@ import type { AttendanceStatus, Invitation, RsvpRecord } from '../types';
 interface RsvpTrackerProps {
   invitations: Invitation[];
   selectedInvitationId: string | null;
-  isSignedIn: boolean;
   onSelectInvitation: (id: string) => void;
-  onSignIn: () => Promise<void>;
   onBrowseTemplates: () => void;
 }
 
@@ -30,9 +28,7 @@ function escapeCsv(val: string | number | boolean): string {
 export function RsvpTracker({
   invitations,
   selectedInvitationId,
-  isSignedIn,
   onSelectInvitation,
-  onSignIn,
   onBrowseTemplates,
 }: RsvpTrackerProps) {
   const activeInvitation =
@@ -51,12 +47,11 @@ export function RsvpTracker({
   const [attendance, setAttendance] = useState<AttendanceStatus>('attending');
   const [partySize, setPartySize] = useState(1);
   const [tableAssignment, setTableAssignment] = useState('');
-  const [dietaryNotes, setDietaryNotes] = useState('');
   const [customResponse, setCustomResponse] = useState('');
   const [savingGuest, setSavingGuest] = useState(false);
 
   useEffect(() => {
-    if (!isSignedIn || !activeInvitation) {
+    if (!activeInvitation) {
       setRsvps([]);
       return;
     }
@@ -74,27 +69,7 @@ export function RsvpTracker({
       },
     );
     return unsub;
-  }, [isSignedIn, activeInvitation?.id]);
-
-  if (!isSignedIn) {
-    return (
-      <div className="max-w-3xl mx-auto px-6 py-20 text-center space-y-5">
-        <h2 className="text-2xl font-semibold text-zinc-900">
-          Sign in to access guest RSVP tracking
-        </h2>
-        <p className="text-sm text-zinc-600 max-w-md mx-auto">
-          Guest names, emails, dietary requests, and seating assignments are kept private to your host account.
-        </p>
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="px-5 py-2.5 text-sm font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
-        >
-          Sign in with Google
-        </button>
-      </div>
-    );
-  }
+  }, [activeInvitation?.id]);
 
   if (!activeInvitation) {
     return (
@@ -131,8 +106,7 @@ export function RsvpTracker({
       !q ||
       r.guestName.toLowerCase().includes(q) ||
       r.guestEmail.toLowerCase().includes(q) ||
-      r.tableAssignment.toLowerCase().includes(q) ||
-      r.dietaryNotes.toLowerCase().includes(q);
+      r.tableAssignment.toLowerCase().includes(q);
     return matchesFilter && matchesSearch;
   });
 
@@ -147,7 +121,6 @@ export function RsvpTracker({
         guestEmail: guestEmail.trim(),
         attendance,
         partySize,
-        dietaryNotes: dietaryNotes.trim(),
         customResponse: customResponse.trim(),
         message: '',
         tableAssignment: tableAssignment.trim(),
@@ -159,7 +132,6 @@ export function RsvpTracker({
       setAttendance('attending');
       setPartySize(1);
       setTableAssignment('');
-      setDietaryNotes('');
       setCustomResponse('');
       setShowAddModal(false);
     } finally {
@@ -184,7 +156,6 @@ export function RsvpTracker({
       'Party Size',
       'Table',
       'Checked In',
-      'Dietary Notes',
       activeInvitation?.customFieldsLabel || 'Custom Response',
       'Message',
       'Source',
@@ -197,7 +168,6 @@ export function RsvpTracker({
         r.partySize,
         r.tableAssignment,
         r.checkedIn ? 'Yes' : 'No',
-        r.dietaryNotes,
         r.customResponse,
         r.message,
         r.source,
@@ -314,7 +284,7 @@ export function RsvpTracker({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search guest, email, table, or dietary note..."
+          placeholder="Search guest, email, or table..."
           className="w-full sm:w-72 px-3.5 py-2 text-sm bg-white border border-zinc-200 rounded-lg focus:outline-none focus:border-zinc-900"
         />
       </div>
@@ -397,13 +367,10 @@ export function RsvpTracker({
                       {r.customResponse && (
                         <div className="text-zinc-800">{r.customResponse}</div>
                       )}
-                      {r.dietaryNotes && (
-                        <div className="text-zinc-500">Dietary: {r.dietaryNotes}</div>
-                      )}
                       {r.message && (
                         <div className="text-zinc-500 italic">“{r.message}”</div>
                       )}
-                      {!r.customResponse && !r.dietaryNotes && !r.message && (
+                      {!r.customResponse && !r.message && (
                         <span className="text-zinc-400">—</span>
                       )}
                     </td>
@@ -565,19 +532,6 @@ export function RsvpTracker({
                   maxLength={FIELD_LIMITS.customResponse}
                   value={customResponse}
                   onChange={(e) => setCustomResponse(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-lg"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-zinc-700">
-                  Dietary Notes
-                </label>
-                <input
-                  type="text"
-                  maxLength={FIELD_LIMITS.dietaryNotes}
-                  value={dietaryNotes}
-                  onChange={(e) => setDietaryNotes(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-zinc-200 rounded-lg"
                 />
               </div>

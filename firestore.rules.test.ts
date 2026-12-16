@@ -29,7 +29,7 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     collectionPath: '/invitations/inv_unverified_02',
     operation: 'create',
     expected: 'PERMISSION_DENIED',
-    rationale: 'isEmailVerified() requires request.auth.token.email_verified == true.',
+    rationale: 'isVerifiedGoogleUser() requires request.auth.token.email_verified == true.',
   },
   {
     id: 'DD-03',
@@ -81,7 +81,7 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     collectionPath: '/invitations',
     operation: 'list',
     expected: 'PERMISSION_DENIED',
-    rationale: 'allow list requires isSignedIn() && existing().ownerId == request.auth.uid.',
+    rationale: 'A list query requires isStudioOwner() and a matching ownerId filter.',
   },
   {
     id: 'DD-09',
@@ -115,5 +115,29 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     operation: 'list',
     expected: 'PERMISSION_DENIED',
     rationale: 'Only isInvitationOwner(invitationId) may read or list RSVP PII documents.',
+  },
+  {
+    id: 'OWNER-01',
+    name: 'Verified Google user outside the Studio',
+    collectionPath: '/invitations/inv_not_owner',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+    rationale: 'An otherwise valid invitation requires the UID in config/studio.',
+  },
+  {
+    id: 'OWNER-02',
+    name: 'Owner designation via a client write',
+    collectionPath: '/config/studio',
+    operation: 'update',
+    expected: 'PERMISSION_DENIED',
+    rationale: 'Only a trusted administrator can designate the owner.',
+  },
+  {
+    id: 'OWNER-03',
+    name: 'Studio access before owner configuration',
+    collectionPath: '/invitations',
+    operation: 'list',
+    expected: 'PERMISSION_DENIED',
+    rationale: 'Without config/studio the workspace remains locked even with a verified Google account.',
   },
 ];

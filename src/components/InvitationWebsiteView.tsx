@@ -64,7 +64,6 @@ export function InvitationWebsiteView({
   const [guestEmail, setGuestEmail] = useState('');
   const [attendance, setAttendance] = useState<AttendanceStatus>('attending');
   const [partySize, setPartySize] = useState(1);
-  const [dietaryNotes, setDietaryNotes] = useState('');
   const [customResponse, setCustomResponse] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -120,7 +119,6 @@ export function InvitationWebsiteView({
         guestEmail: guestEmail.trim(),
         attendance,
         partySize: attendance === 'declined' ? 1 : partySize,
-        dietaryNotes: dietaryNotes.trim(),
         customResponse: customResponse.trim(),
         message: message.trim(),
         tableAssignment: '',
@@ -486,7 +484,6 @@ export function InvitationWebsiteView({
                   setSubmittedGuest(null);
                   setGuestName('');
                   setGuestEmail('');
-                  setDietaryNotes('');
                   setCustomResponse('');
                   setMessage('');
                 }}
@@ -613,25 +610,6 @@ export function InvitationWebsiteView({
                   />
                 </div>
               )}
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium" style={{ color: palette.muted }}>
-                  Dietary Notes or Allergies
-                </label>
-                <input
-                  type="text"
-                  maxLength={FIELD_LIMITS.dietaryNotes}
-                  value={dietaryNotes}
-                  onChange={(e) => setDietaryNotes(e.target.value)}
-                  placeholder="Vegetarian, gluten-free, nut allergy, etc."
-                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border outline-none"
-                  style={{
-                    backgroundColor: palette.bg,
-                    borderColor: palette.border,
-                    color: palette.text,
-                  }}
-                />
-              </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium" style={{ color: palette.muted }}>

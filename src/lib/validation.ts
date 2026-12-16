@@ -31,7 +31,6 @@ export const FIELD_LIMITS = {
   guestEmail: 140,
   partySizeMin: 1,
   partySizeMax: 10,
-  dietaryNotes: 240,
   customResponse: 160,
   message: 400,
   tableAssignment: 40,
@@ -119,7 +118,6 @@ export function buildValidatedRsvpPayload(
     guestEmail: clampString(input.guestEmail, FIELD_LIMITS.guestEmail),
     attendance: input.attendance,
     partySize: safeParty,
-    dietaryNotes: clampString(input.dietaryNotes, FIELD_LIMITS.dietaryNotes),
     customResponse: clampString(input.customResponse, FIELD_LIMITS.customResponse),
     message: clampString(input.message, FIELD_LIMITS.message),
     tableAssignment:

@@ -217,7 +217,6 @@ export async function updateHostRsvpEntry(
       guestEmail: payload.guestEmail,
       attendance: payload.attendance,
       partySize: payload.partySize,
-      dietaryNotes: payload.dietaryNotes,
       customResponse: payload.customResponse,
       message: payload.message,
       tableAssignment: payload.tableAssignment,

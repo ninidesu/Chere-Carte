@@ -63,7 +63,6 @@ export interface RsvpRecord {
   guestEmail: string;
   attendance: AttendanceStatus;
   partySize: number;
-  dietaryNotes: string;
   customResponse: string;
   message: string;
   tableAssignment: string;
