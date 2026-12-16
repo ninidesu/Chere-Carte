@@ -31,7 +31,6 @@ import { InvitationWebsiteView } from './InvitationWebsiteView';
 interface InvitationEditorProps {
   draft: Invitation;
   isSavedInCloud: boolean;
-  isSignedIn: boolean;
   isSaving: boolean;
   saveFeedback: string | null;
   onChange: (updated: Invitation) => void;
@@ -55,7 +54,6 @@ const ACCENT_SWATCHES = [
 export function InvitationEditor({
   draft,
   isSavedInCloud,
-  isSignedIn,
   isSaving,
   saveFeedback,
   onChange,
@@ -786,7 +784,7 @@ export function InvitationEditor({
                   className="px-3.5 py-1.5 text-xs font-medium text-zinc-800 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-50 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{isSignedIn ? 'Save Draft' : 'Sign in & Save'}</span>
+                  <span>Save Draft</span>
                 </button>
 
                 <button

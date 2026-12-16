@@ -42,7 +42,7 @@ export function TemplateGallery({
         <div className="lg:col-span-6 flex flex-col justify-between py-2 space-y-6">
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-xs text-zinc-500">
-              <span>Atelier Carta</span>
+              <span>Chère Carte</span>
               <span aria-hidden="true">·</span>
               <span>Invitation Website Studio</span>
             </div>

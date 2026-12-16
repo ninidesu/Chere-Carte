@@ -124,10 +124,11 @@ export default function Showcase() {
     const label = title ?? (pathname === '/' ? 'Digital Invitation Studio' : decodeLabel(pathname));
     document.title = label + ' — Chère Carte';
     // Query-only filter changes should leave the gallery in view.
-    const target = document.getElementById(window.location.hash.slice(1));
+    const hash = window.location.hash.slice(1);
+    const target = hash && document.getElementById(hash);
     if (target) target.scrollIntoView();
     else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  }, [pathname]);
 
   return (
     <Routes>

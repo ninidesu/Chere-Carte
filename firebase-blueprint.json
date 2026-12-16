@@ -196,10 +196,6 @@
         "partySize": {
           "type": "integer"
         },
-        "dietaryNotes": {
-          "type": "string",
-          "maxLength": 240
-        },
         "customResponse": {
           "type": "string",
           "maxLength": 160
@@ -235,7 +231,6 @@
         "guestEmail",
         "attendance",
         "partySize",
-        "dietaryNotes",
         "customResponse",
         "message",
         "tableAssignment",

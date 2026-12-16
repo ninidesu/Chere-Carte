@@ -390,7 +390,7 @@ export const INVITATION_TEMPLATES: TemplateDefinition[] = [
       showRegistryOrNotes: true,
       registryTitle: 'Press & Guest Notes',
       registryNote:
-        'Signed first-edition copies will be presented at the conclusion of dinner. Please confirm dietary needs by October 25.',
+        'Signed first-edition copies will be presented at the conclusion of dinner.',
       customFieldsLabel: 'Publication or Affiliation',
       scheduleItems: [
         { time: '18:30', title: 'Gallery Viewing', location: 'West Reading Room' },

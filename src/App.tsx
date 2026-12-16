@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { useSearchParams } from 'react-router-dom';
 import { EventsManager } from './components/EventsManager';
 import { InvitationEditor } from './components/InvitationEditor';
 import { InvitationWebsiteView } from './components/InvitationWebsiteView';
 import { RsvpTracker } from './components/RsvpTracker';
 import { TemplateGallery } from './components/TemplateGallery';
 import { INVITATION_TEMPLATES } from './data/templates';
-import { auth, googleProvider } from './firebase';
+import { auth, db, googleProvider } from './firebase';
 import {
   createDraftFromTemplate,
   getPublicInvitation,
@@ -19,59 +21,138 @@ import type { Invitation, TemplateDefinition } from './types';
 
 type StudioTab = 'templates' | 'events' | 'editor' | 'rsvps';
 
-function getInviteParamFromUrl(): string | null {
-  const params = new URLSearchParams(window.location.search);
-  const val = params.get('invite');
-  return val ? val.trim() : null;
+export default function App() {
+  const [account, setAccount] = useState<User | null>();
+  const [owner, setOwner] = useState<User | null>();
+  const [accessError, setAccessError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const [params] = useSearchParams();
+  const publicInviteId = params.get('invite')?.trim();
+
+  useEffect(() => onAuthStateChanged(auth, (currentUser) => {
+    setAccount(currentUser);
+    setOwner(undefined);
+    setAccessError('');
+  }), []);
+
+  useEffect(() => {
+    if (!account || publicInviteId) return;
+    // Require a server-confirmed owner record before mounting the private workspace.
+    return onSnapshot(
+      doc(db, 'config', 'studio'),
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+          setAccessError('Connect to the internet to verify Studio access.');
+          return;
+        }
+        setOwner(snapshot.data()?.ownerUid === account.uid ? account : null);
+        setAccessError('');
+      },
+      (error) => {
+        setOwner(null);
+        setAccessError(error.code === 'permission-denied'
+          ? 'This Google account does not have Studio access.'
+          : 'Studio access could not be verified. Please try again.');
+      },
+    );
+  }, [account, publicInviteId]);
+
+  async function handleSignIn() {
+    setSigningIn(true);
+    setAccessError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch {
+      setAccessError('Sign-in was interrupted. Allow the Google sign-in window and try again.');
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  if (publicInviteId) {
+    return <PublicInvitation key={publicInviteId} id={publicInviteId} account={account} />;
+  }
+
+  if (owner && owner.uid === account?.uid) {
+    return <StudioWorkspace user={owner} />;
+  }
+
+  const loading = account === undefined || (account && owner === undefined && !accessError);
+  return (
+    <main className="min-h-screen grid place-items-center bg-[#f8f5ef] px-6 py-12 text-[#302820]">
+      <div className="w-full max-w-sm text-center space-y-6">
+        <h1 className="text-4xl leading-tight" style={{ fontFamily: '"Cormorant Garamond", serif' }}>
+          Chère Carte Studio
+        </h1>
+        <p role="status">{accessError || (loading ? 'Checking access…' : 'Sign in with the studio owner’s Google account.')}</p>
+        {!loading && (
+          <button
+            type="button"
+            className="w-full bg-[#702d3b] py-3 px-5 text-white font-medium cursor-pointer disabled:opacity-60"
+            onClick={account ? () => signOut(auth) : handleSignIn}
+            disabled={signingIn}
+          >
+            {account ? 'Sign out' : signingIn ? 'Signing in…' : 'Sign in with Google'}
+          </button>
+        )}
+        <a className="inline-block underline underline-offset-4" href="/">Browse Chère Carte</a>
+      </div>
+    </main>
+  );
 }
 
-export default function App() {
-  const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+function PublicInvitation({ id, account }: { id: string; account: User | null | undefined }) {
+  const [invitation, setInvitation] = useState<Invitation | null>();
 
+  useEffect(() => {
+    let cancelled = false;
+    getPublicInvitation(id)
+      .then((result) => {
+        if (!cancelled) setInvitation(result?.status === 'published' ? result : null);
+      })
+      .catch(() => {
+        if (!cancelled) setInvitation(null);
+      });
+    return () => { cancelled = true; };
+  }, [id]);
+
+  if (invitation === undefined) {
+    return <p className="p-8 text-center" role="status">Loading invitation…</p>;
+  }
+  if (!invitation) {
+    return (
+      <main className="min-h-screen grid place-items-center bg-[#f8f5ef] p-6 text-[#302820]">
+        <div className="max-w-md text-center space-y-4">
+          <h1 className="text-2xl">Invitation unavailable</h1>
+          <p>Check your link or contact the host for the latest invitation.</p>
+          <a className="inline-block underline underline-offset-4" href="/">Browse Chère Carte</a>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <InvitationWebsiteView
+      invitation={invitation}
+      isOwnerViewingPublic={account?.uid === invitation.ownerId}
+      onBackToStudio={() => window.location.assign('/studio')}
+    />
+  );
+}
+
+function StudioWorkspace({ user }: { user: User }) {
   const [activeTab, setActiveTab] = useState<StudioTab>('templates');
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
 
   const [editorDraft, setEditorDraft] = useState<Invitation>(() =>
-    createDraftFromTemplate(INVITATION_TEMPLATES[0], 'preview_host'),
+    createDraftFromTemplate(INVITATION_TEMPLATES[0], user.uid),
   );
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [selectedRsvpEventId, setSelectedRsvpEventId] = useState<string | null>(null);
 
-  // Public Guest View state (?invite=...)
-  const [publicInviteId, setPublicInviteId] = useState<string | null>(() =>
-    getInviteParamFromUrl(),
-  );
-  const [publicInvitation, setPublicInvitation] = useState<Invitation | null>(null);
-  const [loadingPublic, setLoadingPublic] = useState<boolean>(() =>
-    Boolean(getInviteParamFromUrl()),
-  );
-  const [publicError, setPublicError] = useState<string | null>(null);
-
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-    });
-    return unsub;
-  }, []);
-
-  useEffect(() => {
-    const onPopState = () => {
-      setPublicInviteId(getInviteParamFromUrl());
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    if (!authReady || !user) {
-      setInvitations([]);
-      setLoadingEvents(false);
-      return;
-    }
     setLoadingEvents(true);
     const unsub = subscribeUserInvitations(
       user.uid,
@@ -85,49 +166,7 @@ export default function App() {
       },
     );
     return unsub;
-  }, [authReady, user?.uid]);
-
-  useEffect(() => {
-    if (!publicInviteId) {
-      setPublicInvitation(null);
-      setLoadingPublic(false);
-      setPublicError(null);
-      return;
-    }
-    let cancelled = false;
-    setLoadingPublic(true);
-    setPublicError(null);
-    getPublicInvitation(publicInviteId)
-      .then((inv) => {
-        if (cancelled) return;
-        if (!inv) {
-          setPublicError('This invitation link is unavailable or has not been published yet.');
-          setPublicInvitation(null);
-        } else {
-          setPublicInvitation(inv);
-        }
-        setLoadingPublic(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setPublicError('This invitation is private or not yet published.');
-        setPublicInvitation(null);
-        setLoadingPublic(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [publicInviteId]);
-
-  async function handleSignIn(): Promise<User | null> {
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      return result.user;
-    } catch (err) {
-      console.error('Sign-in cancelled or failed:', err);
-      return null;
-    }
-  }
+  }, [user.uid]);
 
   async function handleSignOut() {
     await signOut(auth);
@@ -135,8 +174,7 @@ export default function App() {
   }
 
   function handleSelectTemplate(template: TemplateDefinition) {
-    const owner = user?.uid || 'preview_host';
-    setEditorDraft(createDraftFromTemplate(template, owner));
+    setEditorDraft(createDraftFromTemplate(template, user.uid));
     setSaveFeedback(null);
     setActiveTab('editor');
   }
@@ -153,22 +191,17 @@ export default function App() {
   const isSavedInCloud = invitations.some((i) => i.id === editorDraft.id);
 
   async function persistEditorDraft(targetStatus: 'draft' | 'published') {
-    let activeUser = user;
-    if (!activeUser) {
-      activeUser = await handleSignIn();
-      if (!activeUser) return;
-    }
     setIsSaving(true);
     setSaveFeedback(null);
     try {
       const nextDraft: Invitation = {
         ...editorDraft,
-        ownerId: activeUser.uid,
+        ownerId: user.uid,
         status: targetStatus,
       };
       const saved = isSavedInCloud
-        ? await updateExistingInvitation(nextDraft, activeUser.uid)
-        : await saveNewInvitation(nextDraft, activeUser.uid);
+        ? await updateExistingInvitation(nextDraft, user.uid)
+        : await saveNewInvitation(nextDraft, user.uid);
       setEditorDraft(saved);
       setSelectedRsvpEventId(saved.id);
       setSaveFeedback(
@@ -181,56 +214,7 @@ export default function App() {
   }
 
   function openGuestPage(inv: Invitation) {
-    const nextUrl = `${window.location.pathname}?invite=${encodeURIComponent(inv.id)}`;
-    window.history.pushState({}, '', nextUrl);
-    setPublicInviteId(inv.id);
-    setPublicInvitation(inv);
-  }
-
-  function exitGuestPage() {
-    window.history.pushState({}, '', window.location.pathname);
-    setPublicInviteId(null);
-  }
-
-  // Public Guest Invitation Mode
-  if (publicInviteId) {
-    if (loadingPublic) {
-      return (
-        <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-6">
-          <p className="text-sm text-zinc-500">Loading invitation...</p>
-        </div>
-      );
-    }
-    if (publicError || !publicInvitation) {
-      return (
-        <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-zinc-200 rounded-xl p-8 text-center space-y-4">
-            <h1 className="text-xl font-semibold text-zinc-900">
-              Invitation Unavailable
-            </h1>
-            <p className="text-sm text-zinc-600">
-              {publicError || 'We could not find this invitation.'}
-            </p>
-            <button
-              type="button"
-              onClick={exitGuestPage}
-              className="px-4 py-2 text-sm font-medium bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 cursor-pointer"
-            >
-              Open Atelier Carta Studio
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <InvitationWebsiteView
-        invitation={publicInvitation}
-        isPreview={false}
-        isOwnerViewingPublic={Boolean(user && user.uid === publicInvitation.ownerId)}
-        onBackToStudio={exitGuestPage}
-      />
-    );
+    window.open('/?invite=' + encodeURIComponent(inv.id), '_blank', 'noopener,noreferrer');
   }
 
   // Studio Workspace Mode (Strict 3-Zone Top Bar Contract)
@@ -243,7 +227,7 @@ export default function App() {
           onClick={() => setActiveTab('templates')}
           className="text-lg font-semibold tracking-tight text-zinc-900 whitespace-nowrap shrink-0 font-studio-display cursor-pointer"
         >
-          Atelier Carta
+          Chère Carte
         </button>
 
         {/* Zone 2: Clean Single-Line Nav Links */}
@@ -276,23 +260,13 @@ export default function App() {
 
         {/* Zone 3: 1 Primary Action */}
         <div className="shrink-0">
-          {user ? (
-            <button
-              type="button"
-              onClick={() => setActiveTab('templates')}
-              className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              New Invitation
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSignIn}
-              className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Sign in with Google
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('templates')}
+            className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            New Invitation
+          </button>
         </div>
       </header>
 
@@ -334,11 +308,7 @@ export default function App() {
           <EventsManager
             invitations={invitations}
             loading={loadingEvents}
-            isSignedIn={Boolean(user)}
-            userEmail={user?.email}
-            onSignIn={async () => {
-              await handleSignIn();
-            }}
+            userEmail={user.email}
             onSignOut={handleSignOut}
             onCreateNew={() => setActiveTab('templates')}
             onEdit={handleOpenSavedInEditor}
@@ -348,7 +318,6 @@ export default function App() {
             }}
             onOpenPublic={openGuestPage}
             onArchive={async (inv) => {
-              if (!user) return;
               await updateExistingInvitation({ ...inv, status: 'archived' }, user.uid);
             }}
             onDelete={async (id) => {
@@ -361,7 +330,6 @@ export default function App() {
           <InvitationEditor
             draft={editorDraft}
             isSavedInCloud={isSavedInCloud}
-            isSignedIn={Boolean(user)}
             isSaving={isSaving}
             saveFeedback={saveFeedback}
             onChange={setEditorDraft}
@@ -379,11 +347,7 @@ export default function App() {
           <RsvpTracker
             invitations={invitations}
             selectedInvitationId={selectedRsvpEventId}
-            isSignedIn={Boolean(user)}
             onSelectInvitation={setSelectedRsvpEventId}
-            onSignIn={async () => {
-              await handleSignIn();
-            }}
             onBrowseTemplates={() => setActiveTab('templates')}
           />
         )}

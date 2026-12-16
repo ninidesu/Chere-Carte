@@ -1,13 +1,13 @@
-# Security Specification: Atelier Carta Invitation Studio
+# Security Specification: Chère Carte Invitation Studio
 
 ## 1. Data Invariants
 1. **Invitation Ownership**: Every `/invitations/{invitationId}` document MUST have `ownerId == request.auth.uid` on creation, and `ownerId` is strictly immutable on update.
-2. **Verified Host Writes**: Creating, updating, listing, or deleting invitations requires an authenticated user with `request.auth.token.email_verified == true`.
+2. **Verified Host Writes**: Creating, updating, listing, or deleting invitations requires the verified Google account identified by `/config/studio.ownerUid`. Only the designated owner can read that document. All client writes to it are denied.
 3. **Public Guest Viewing Isolation**: Unauthenticated guests may only `get` a single `/invitations/{invitationId}` document when `resource.data.status == 'published'`. Listing `/invitations` is strictly scoped to `resource.data.ownerId == request.auth.uid`.
 4. **Terminal State Locking**: Once an invitation reaches `status == 'archived'`, no further updates are allowed (the owner may only read or delete it).
 5. **Master Gate on RSVPs**: An RSVP document under `/invitations/{invitationId}/rsvps/{rsvpId}` cannot exist without an existing parent invitation at `/invitations/{invitationId}`.
 6. **Guest RSVP Creation Scope**: Public guests (`source == 'guest_form'`) may only create an RSVP if the parent invitation is `'published'`, and MUST set `tableAssignment == ''` and `checkedIn == false`.
-7. **PII Isolation on RSVPs**: RSVPs store `guestEmail`, `dietaryNotes`, and personal messages. `get`, `list`, `update`, and `delete` on RSVPs are strictly restricted to the verified owner of the parent invitation.
+7. **PII Isolation on RSVPs**: RSVPs store `guestEmail` and personal messages. `get`, `list`, `update`, and `delete` on RSVPs are strictly restricted to the verified owner of the parent invitation.
 8. **Temporal Integrity & Strict Keys**: `createdAt` and `updatedAt` MUST equal `request.time` on creation; `createdAt` is immutable and `updatedAt == request.time` on update. All writes enforce `hasAll` + `hasOnly` (or `affectedKeys().hasOnly(...)` on update) and explicit `.size()` bounds on every string and array.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads

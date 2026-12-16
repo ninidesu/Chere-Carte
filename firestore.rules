@@ -19,12 +19,20 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
+    function isVerifiedGoogleUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
-    function isEmailVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+    function isStudioOwner() {
+      return isVerifiedGoogleUser()
+        && get(/databases/$(database)/documents/config/studio).data.ownerUid == request.auth.uid;
+    }
+
+    // Provision this document in the Firebase console. Client writes are denied.
+    match /config/studio {
+      allow get: if isVerifiedGoogleUser() && resource.data.ownerUid == request.auth.uid;
     }
 
     // 3. Domain Relationship Helpers (Master Gate)
@@ -33,7 +41,7 @@ service cloud.firestore {
     }
 
     function isInvitationOwner(invitationId) {
-      return isEmailVerified()
+      return isStudioOwner()
         && exists(invitationRef(invitationId))
         && get(invitationRef(invitationId)).data.ownerId == request.auth.uid;
     }
@@ -117,7 +125,7 @@ service cloud.firestore {
     function isValidRsvpFields(data, invitationId, rsvpId) {
       return data.keys().hasAll([
           'id', 'invitationId', 'guestName', 'guestEmail', 'attendance',
-          'partySize', 'dietaryNotes', 'customResponse', 'message',
+          'partySize', 'customResponse', 'message',
           'tableAssignment', 'checkedIn', 'source', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
@@ -131,7 +139,6 @@ service cloud.firestore {
         && data.guestEmail is string && data.guestEmail.size() <= 140
         && data.attendance in ['attending', 'declined', 'pending']
         && data.partySize is int && data.partySize >= 1 && data.partySize <= 10
-        && data.dietaryNotes is string && data.dietaryNotes.size() <= 240
         && data.customResponse is string && data.customResponse.size() <= 160
         && data.message is string && data.message.size() <= 400
         && data.tableAssignment is string && data.tableAssignment.size() <= 40
@@ -143,6 +150,8 @@ service cloud.firestore {
 
     function isValidRsvpCreate(data, invitationId, rsvpId) {
       return isValidRsvpFields(data, invitationId, rsvpId)
+        // Old records may retain the retired field. New records cannot add it.
+        && !('dietaryNotes' in data)
         && data.createdAt == request.time
         && data.updatedAt == request.time;
     }
@@ -159,17 +168,17 @@ service cloud.firestore {
     // 5. Invitations Collection
     match /invitations/{invitationId} {
       allow get: if isValidId(invitationId) && (
-        (isEmailVerified() && existing().ownerId == request.auth.uid) ||
-        existing().status == 'published'
+        existing().status == 'published' ||
+        (isStudioOwner() && existing().ownerId == request.auth.uid)
       );
 
-      allow list: if isEmailVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isStudioOwner() && existing().ownerId == request.auth.uid;
 
-      allow create: if isEmailVerified()
+      allow create: if isStudioOwner()
         && isValidId(invitationId)
         && isValidInvitationCreate(incoming(), invitationId);
 
-      allow update: if isEmailVerified()
+      allow update: if isStudioOwner()
         && isValidId(invitationId)
         && existing().ownerId == request.auth.uid
         && existing().status != 'archived'
@@ -183,7 +192,7 @@ service cloud.firestore {
           'scheduleItems', 'updatedAt'
         ]);
 
-      allow delete: if isEmailVerified()
+      allow delete: if isStudioOwner()
         && isValidId(invitationId)
         && existing().ownerId == request.auth.uid;
 
@@ -217,7 +226,7 @@ service cloud.firestore {
           && isValidRsvpUpdate(incoming(), existing(), invitationId, rsvpId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'guestName', 'guestEmail', 'attendance', 'partySize',
-            'dietaryNotes', 'customResponse', 'message',
+            'customResponse', 'message',
             'tableAssignment', 'checkedIn', 'updatedAt'
           ]);
 
